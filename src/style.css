@@ -442,6 +442,7 @@
   display: none;
 }
 .ly-lib {
+  padding: var(--nc-ui-space-16) var(--nc-ui-space-20);
   border: var(--nc-ui-hairline) solid var(--nc-ui-divider);
   background: var(--nc-ui-module-bg-stack-1);
 }
