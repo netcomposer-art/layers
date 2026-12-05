@@ -1,0 +1,6 @@
+Layers
+======
+
+Created by Peter Semmelhack (https://psem.me/). MIT License.
+
+No third-party code beyond the vendored NetComposer library in vendor/ (with its own LICENSE and NOTICE).
