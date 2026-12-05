@@ -102,6 +102,9 @@
 }
 .ly-keys {
   position: relative;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
   height: calc(var(--nc-ui-space-64) * 1.4);
 }
 .ly-key {

@@ -340,12 +340,45 @@ for (let m = FIRST; m <= LAST; m++) {
   keysRow.append(k);
   keyEls.set(m, k);
 }
+// Played by mouse or touch too (Peter, 2026-12-05: "Make the layers keyboard playable by mouse click"): press a key,
+// slide across for a glissando, let go to release. Lower on a key plays louder, as on a piano.
+let mouseNote: number | null = null;
+function keyUnder(x: number, y: number): { note: number; velocity: number } | null {
+  const el = document.elementFromPoint(x, y)?.closest<HTMLElement>(".ly-key");
+  if (!el || !keysRow.contains(el)) return null;
+  const r = el.getBoundingClientRect();
+  const depth = r.height ? Math.min(1, Math.max(0, (y - r.top) / r.height)) : 0.6;
+  return { note: Number(el.dataset.note), velocity: 0.45 + 0.5 * depth };
+}
+function mouseTo(k: { note: number; velocity: number } | null): void {
+  if (k?.note === mouseNote) return;
+  if (mouseNote !== null) player.lift(mouseNote, state.hold);
+  mouseNote = k?.note ?? null;
+  if (k) player.press(k.note, k.velocity, state.layers, state.hold);
+  paintLive();
+}
+keysRow.addEventListener("pointerdown", (e) => {
+  if (e.button !== 0) return;
+  const k = keyUnder(e.clientX, e.clientY);
+  if (!k) return;
+  e.preventDefault();
+  keysRow.setPointerCapture(e.pointerId);
+  mouseTo(k);
+});
+keysRow.addEventListener("pointermove", (e) => {
+  if (mouseNote === null || !keysRow.hasPointerCapture(e.pointerId)) return;
+  mouseTo(keyUnder(e.clientX, e.clientY));
+});
+const mouseUp = () => mouseTo(null);
+keysRow.addEventListener("pointerup", mouseUp);
+keysRow.addEventListener("pointercancel", mouseUp);
+keysRow.addEventListener("lostpointercapture", mouseUp);
 const bands = h("div", { class: "ly-bands" });
 keyboard.append(
   h(
     "div",
     { class: "ly-kbd-head" },
-    h("span", {}, "Where each layer plays · drag a band's ends to set its keys"),
+    h("span", {}, "Click or drag across the keys to play · drag a band's ends to set its keys"),
     h("span", {}, "□ the note it sounds"),
   ),
   keysRow,
