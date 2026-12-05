@@ -8,6 +8,7 @@
  * sand). Swiss: one grid, hairlines, quiet type. Tokens only.
  */
 import {
+  FAV_CODES,
   HIGHEST,
   LOWEST,
   type Layer,
@@ -27,6 +28,17 @@ import {
   signed,
   sounds,
 } from "./layers";
+import { type Fold, createFold, stackStore } from "./presets-ui";
+import {
+  STACK_FORMAT,
+  type SoundEnvelope,
+  captureStack,
+  hasSounds,
+  placeStack,
+  readStack,
+  sameStack,
+  stackLine,
+} from "./stacks";
 import { type MidiIn, type StudioTarget, studioHost } from "./studio-host";
 import "./style.css";
 
@@ -103,6 +115,12 @@ document.addEventListener("keydown", (e) => {
     state.keysOctave = Math.min(7, Math.max(1, state.keysOctave + (e.code === OCTAVE_UP ? 1 : -1)));
     save();
     paintTop();
+    return;
+  }
+  const fav = FAV_CODES.indexOf(e.code);
+  if (fav >= 0) {
+    e.preventDefault();
+    if (!e.repeat) loadFav(fav);
     return;
   }
   const note = keyNote(e.code, state.keysOctave);
@@ -199,7 +217,8 @@ const notes = h(
     " four layers on a chord is four times the voices: the Studio's load meter shows it.",
   ),
 );
-const section = h("section", { class: "ly-module" }, top, keyboard, rows, sentence);
+const foldHost = h("div", { class: "ly-fold-host" });
+const section = h("section", { class: "ly-module" }, top, foldHost, keyboard, rows, sentence);
 app.append(
   header,
   h(
@@ -228,14 +247,44 @@ holdBtn.addEventListener("click", () => {
   paintLive();
 });
 panicBtn.addEventListener("click", panic);
+const prevBtn = h(
+  "button",
+  { class: "ly-step", type: "button", "aria-label": "Previous preset", "data-ly": "prev" },
+  "‹",
+);
+const nextBtn = h(
+  "button",
+  { class: "ly-step", type: "button", "aria-label": "Next preset", "data-ly": "next" },
+  "›",
+);
+const nowName = h("span", { class: "ly-now-name", "data-ly": "now" });
+const nowLine = h("span", { class: "ly-now-line" });
+const presetsBtn = h(
+  "button",
+  { class: "ly-quiet", type: "button", "data-ly": "presets-toggle", "aria-expanded": "false" },
+  "Presets ▸",
+);
+prevBtn.addEventListener("click", () => fold().lib.step(-1));
+nextBtn.addEventListener("click", () => fold().lib.step(1));
+presetsBtn.addEventListener("click", () => {
+  const open = !foldOpen;
+  foldOpen = open;
+  try {
+    localStorage.setItem("netcomposer.layers.presets-open.v1", open ? "1" : "0");
+  } catch {}
+  paintFold();
+});
 top.append(
   h("span", { class: "ly-name" }, "LAYERS"),
-  status,
+  h("span", { class: "ly-now" }, prevBtn, nowName, nextBtn),
+  nowLine,
   h("span", { class: "ly-gap" }),
   h("span", { class: "ly-oct", "data-ly": "octave" }),
+  presetsBtn,
   holdBtn,
   panicBtn,
 );
+keyboard.prepend(h("div", { class: "ly-status-line" }, status));
 function paintTop(): void {
   const live = state.layers.filter((l) => sounds(l, state.layers));
   const names = [...new Set(live.map((l) => l.target))].length;
@@ -246,6 +295,18 @@ function paintTop(): void {
       ? "Add a layer to start"
       : `Your keys and MIDI play ${names} instrument${names === 1 ? "" : "s"}${held.length ? ` · ${held.map(noteName).join(" ")} held` : ""}`;
   holdBtn.setAttribute("aria-pressed", String(state.hold));
+  const cur = currentPreset();
+  nowName.textContent = cur ? `${cur.edited ? "Edited · " : ""}${cur.name}` : "Your stack";
+  const rec = cur ? stackStore().get(cur.id) : null;
+  const pad = cur ? state.favs.findIndex((f) => f?.id === cur.id) : -1;
+  nowLine.textContent = rec
+    ? [
+        rec.category,
+        rec.source === "factory" ? "Factory" : rec.source === "mine" ? "Mine" : "Shared",
+        ...(pad >= 0 ? [`Fav ${(pad + 1) % 10}`] : []),
+        ...(hasSounds(readStack(rec.data) ?? { v: 1, layers: [] }) ? ["with sounds"] : []),
+      ].join(" · ")
+    : "";
   const oct = top.querySelector<HTMLElement>("[data-ly='octave']");
   if (oct) oct.textContent = `A = C${state.keysOctave} · Z X`;
 }
@@ -430,6 +491,21 @@ function change(l: Layer, patch: Partial<Layer>): void {
   save();
   paint();
 }
+/** "Add Sampler" on a layer waiting for a kind this Studio doesn't have (it takes the new one when it arrives). */
+function addFor(l: Layer): HTMLElement | null {
+  if (l.target || !l.wants || !host?.addInstrument) return null;
+  const kind = l.wants;
+  const b = h(
+    "button",
+    { class: "ly-quiet", type: "button", "data-ly": `add-${kind}` },
+    `Add ${kindName(kind)}`,
+  );
+  b.addEventListener("click", () => {
+    const id = host.addInstrument?.({ v: 1, type: kind });
+    if (!id) foldMade?.say(`This Studio can't add a ${kindName(kind)} here.`);
+  });
+  return b;
+}
 function paintRows(): void {
   rows.replaceChildren(head);
   state.layers.forEach((l, i) => {
@@ -449,7 +525,14 @@ function paintRows(): void {
       "aria-label": `Layer ${i + 1} plays`,
       "data-ly": `plays-${i + 1}`,
     });
-    if (!l.target) pick.append(h("option", { value: "" }, "Pick an instrument"));
+    if (!l.target)
+      pick.append(
+        h(
+          "option",
+          { value: "" },
+          l.wants ? `Wants a ${kindName(l.wants)}: none here` : "Pick an instrument",
+        ),
+      );
     for (const t of targets) {
       const o = h("option", { value: t.instance }, `${t.name} · ${brandOf(t.type)}`);
       if (t.instance === l.target) o.selected = true;
@@ -517,7 +600,7 @@ function paintRows(): void {
     row.append(
       h("span", { class: "ly-mono ly-n" }, String(i + 1)),
       on,
-      h("div", { class: "ly-plays" }, h("span", { class: "ly-sq" }), pick),
+      h("div", { class: "ly-plays" }, h("span", { class: "ly-sq" }), pick, addFor(l)),
       stepper(`Layer ${i + 1} octave`, l.octave, OCTAVE_RANGE, `octave-${i + 1}`, (v) =>
         change(l, { octave: v }),
       ),
@@ -620,7 +703,178 @@ function paint(): void {
   paintLive();
 }
 
+// ---- presets (Peter, 2026-12-05: "Layers needs presets"; board "Layers — presets", approved)
+let foldOpen = (() => {
+  try {
+    return localStorage.getItem("netcomposer.layers.presets-open.v1") === "1";
+  } catch {
+    return false;
+  }
+})();
+let foldMade: Fold | null = null;
+/** The instruments here, by kind, in tab order. */
+const here = () => targets.map((t) => ({ instance: t.instance, type: t.type }));
+const KIND_NAMES: Record<string, string> = {
+  "astrid-synth": "Synth",
+  nyx: "Sampler",
+  "olive-bass": "Bass",
+  "petra-rhythm": "Rhythm",
+  calliope: "Generator",
+};
+const kindName = (kind: string) => KIND_NAMES[kind] ?? brandOf(kind);
+/** Each layer's instrument's sound, read from the Studio (Save as… with sounds). */
+const soundCache = new Map<string, SoundEnvelope>();
+async function refreshSounds(): Promise<void> {
+  if (!state.withSounds || !host?.instancePreset) return;
+  const ids = [...new Set(state.layers.map((l) => l.target).filter((t): t is string => !!t))];
+  await Promise.all(
+    ids.map(async (id) => {
+      const env = await host.instancePreset?.(id);
+      if (env && typeof env.format === "string") soundCache.set(id, env as SoundEnvelope);
+      else soundCache.delete(id);
+    }),
+  );
+}
+function currentPreset(): { id: string; name: string; edited: boolean } | null {
+  if (!state.preset) return null;
+  const rec = stackStore().get(state.preset.id);
+  const stack = rec ? readStack(rec.data) : null;
+  const edited = !stack || !sameStack(captureStack(state.layers, here()), stack);
+  return { id: state.preset.id, name: rec?.name ?? state.preset.name, edited };
+}
+function fold(): Fold {
+  foldMade ??= createFold({
+    h,
+    capture: () => captureStack(state.layers, here(), state.withSounds ? soundCache : undefined),
+    refreshSounds,
+    withSounds: () => state.withSounds,
+    setWithSounds: (on) => {
+      state.withSounds = on;
+      save();
+    },
+    load: (rec) => void loadPreset(rec),
+    current: () => {
+      const c = currentPreset();
+      return c ? { id: c.id, edited: c.edited } : null;
+    },
+    favs: () => state.favs,
+    setFav: (pad, rec) => {
+      if (pad < 0 || pad >= state.favs.length) return;
+      state.favs[pad] = rec ? { id: rec.id, name: rec.name } : null;
+      save();
+      paintTop();
+    },
+    by: () => {
+      try {
+        return localStorage.getItem("netcomposer.presets.by.v1") ?? "";
+      } catch {
+        return "";
+      }
+    },
+    setBy: (by) => {
+      try {
+        localStorage.setItem("netcomposer.presets.by.v1", by);
+      } catch {}
+    },
+    onSaved: (rec) => {
+      state.preset = { id: rec.id, name: rec.name };
+      save();
+      paintTop();
+      foldMade?.paint();
+    },
+  });
+  return foldMade;
+}
+function paintFold(): void {
+  presetsBtn.textContent = foldOpen ? "Presets ▾" : "Presets ▸";
+  presetsBtn.setAttribute("aria-expanded", String(foldOpen));
+  presetsBtn.setAttribute("aria-pressed", String(foldOpen));
+  if (foldOpen) {
+    const f = fold();
+    if (f.el.parentElement !== foldHost) foldHost.replaceChildren(f.el);
+    f.paint();
+    void refreshSounds();
+  } else foldHost.replaceChildren();
+}
+/** Load a stack: its layers on what is here, then each instrument's sound when it carries them. */
+async function loadPreset(rec: { id: string; name: string; data: object }): Promise<void> {
+  const stack = readStack(rec.data);
+  if (!stack) {
+    foldMade?.say(`"${rec.name}" can't be read.`);
+    return;
+  }
+  player.releaseAll();
+  const placed = placeStack(stack, here());
+  state.layers = placed.layers;
+  state.preset = { id: rec.id, name: rec.name };
+  save();
+  paint();
+  foldMade?.paint();
+  const waiting = placed.layers.filter((l) => l.wants).map((l) => kindName(l.wants ?? ""));
+  const notes: string[] = [];
+  if (waiting.length)
+    notes.push(`Waiting for ${[...new Set(waiting)].join(", ")}: add one to play every layer.`);
+  if (placed.sounds.length && host?.setInstancePreset) {
+    foldMade?.say(
+      [
+        ...notes,
+        `Loading ${placed.sounds.length} sound${placed.sounds.length === 1 ? "" : "s"}…`,
+      ].join(" "),
+    );
+    const ok = await Promise.all(
+      placed.sounds.map((p) => host.setInstancePreset?.(p.instance, p.sound) ?? false),
+    );
+    const failed = ok.filter((x) => !x).length;
+    notes.push(
+      failed
+        ? `${ok.length - failed} of ${ok.length} sounds loaded; ${failed === 1 ? "one instrument" : `${failed} instruments`} kept ${failed === 1 ? "its" : "their"} own.`
+        : `${ok.length} sound${ok.length === 1 ? "" : "s"} loaded.`,
+    );
+  }
+  foldMade?.say(notes.join(" "));
+}
+function loadFav(pad: number): void {
+  const f = state.favs[pad];
+  if (!f) return;
+  const rec = stackStore().get(f.id);
+  if (rec) void loadPreset(rec);
+  else foldMade?.say(`"${f.name}" is no longer in the library.`);
+}
+/** A layer waiting for a kind takes the first instrument of that kind that arrives. */
+function fillWants(): boolean {
+  let changed = false;
+  const taken = new Set(state.layers.map((l) => l.target).filter(Boolean));
+  for (const l of state.layers) {
+    if (l.target || !l.wants) continue;
+    const ofKind = targets.filter((t) => t.type === l.wants);
+    const pick = ofKind.find((t) => !taken.has(t.instance)) ?? ofKind[0];
+    if (!pick) continue;
+    l.target = pick.instance;
+    l.wants = undefined;
+    taken.add(pick.instance);
+    changed = true;
+  }
+  if (changed) save();
+  return changed;
+}
+void stackStore().ready.then(() => paintTop());
+// Scenes keep Layers too (its stack and Favs), as each instrument's Preset.
+host?.providePreset?.({
+  format: STACK_FORMAT,
+  version: 1,
+  get: () => JSON.parse(JSON.stringify(state)),
+  set: (data) => {
+    const next = readState(data);
+    player.releaseAll();
+    Object.assign(state, next);
+    save();
+    paint();
+    foldMade?.paint();
+  },
+});
+
 readTargets();
+fillWants();
 // A first visit starts with one layer on the first instrument that takes keys.
 if (host && !state.layers.length && targets.length) {
   state.layers.push(newLayer(targets[0].instance));
@@ -629,6 +883,8 @@ if (host && !state.layers.length && targets.length) {
 host?.onNotesTargets?.(() => {
   const before = JSON.stringify(targets);
   readTargets();
-  if (JSON.stringify(targets) !== before) paint();
+  const filled = fillWants();
+  if (filled || JSON.stringify(targets) !== before) paint();
 });
 paint();
+paintFold();

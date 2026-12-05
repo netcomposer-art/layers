@@ -28,6 +28,22 @@ export interface StudioHost {
     handler: (message: MidiIn) => void,
     options?: { keys?: boolean; pads?: boolean },
   ): () => void;
+  /** Another instance's Preset (its whole state), or null. */
+  instancePreset?(target: string): Promise<{ format: string; v?: number; data: unknown } | null>;
+  /** Put a Preset into another instance, as a Scene Load does. */
+  setInstancePreset?(
+    target: string,
+    envelope: { format: string; v?: number; data: unknown },
+  ): Promise<boolean>;
+  /** Add an instrument to the Studio (its tab not shown): the new instance's id, or null. */
+  addInstrument?(request: { v: 1; type: string }): string | null;
+  /** This module's state for Scenes. */
+  providePreset?(provider: {
+    format: string;
+    version?: number;
+    get(): unknown;
+    set(data: unknown): void;
+  }): void;
   playNote?(
     target: string,
     note: { note: number; velocity: number; on: boolean } | { kind: "release-all" },
