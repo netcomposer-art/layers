@@ -14,6 +14,8 @@
     "baseUrl": ".",
     "paths": {
       "@netcomposer/nc-ui": ["vendor/nc-ui/src/index.d.ts"],
+      "@netcomposer/nc-ui/presets": ["vendor/nc-ui/src/primitives/presets.d.ts"],
+      "@netcomposer/nc-ui/preset-library": ["vendor/nc-ui/src/primitives/preset-library.d.ts"],
       "@netcomposer/nc-ui/*": ["vendor/nc-ui/*"]
     }
   },

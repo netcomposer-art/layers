@@ -15,6 +15,14 @@ export default defineConfig({
         find: /^@netcomposer\/nc-ui\/taper$/,
         replacement: vendor("nc-ui/src/primitives/taper.js"),
       },
+      {
+        find: /^@netcomposer\/nc-ui\/presets$/,
+        replacement: vendor("nc-ui/src/primitives/presets.js"),
+      },
+      {
+        find: /^@netcomposer\/nc-ui\/preset-library$/,
+        replacement: vendor("nc-ui/src/primitives/preset-library.js"),
+      },
       { find: /^@netcomposer\/nc-ui$/, replacement: vendor("nc-ui/dist/nc-ui.min.js") },
     ],
   },

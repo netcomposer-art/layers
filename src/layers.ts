@@ -29,6 +29,8 @@ export interface Layer {
   high: number;
   /** 0–1: scales the velocity it sends. */
   level: number;
+  /** A preset's layer waiting for a kind of instrument this Studio doesn't have ("nyx"). */
+  wants?: string;
 }
 
 export interface LayersState {
@@ -38,6 +40,12 @@ export interface LayersState {
   keysOctave: number;
   /** Released keys keep sounding until the next new chord. */
   hold: boolean;
+  /** The Favs: a preset on each of the ten pads (1–0), its id and name. */
+  favs: ({ id: string; name: string } | null)[];
+  /** The preset loaded, if one is. */
+  preset: { id: string; name: string } | null;
+  /** Save as… keeps each instrument's sound too. */
+  withSounds: boolean;
 }
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
@@ -62,11 +70,20 @@ export function newLayer(target: string | null = null, patch: Partial<Layer> = {
   };
 }
 
-export const DEFAULT_STATE: LayersState = { v: 1, layers: [], keysOctave: 4, hold: false };
+export const FAV_PADS = 10;
+export const DEFAULT_STATE: LayersState = {
+  v: 1,
+  layers: [],
+  keysOctave: 4,
+  hold: false,
+  favs: Array(FAV_PADS).fill(null),
+  preset: null,
+  withSounds: true,
+};
 
 /** A saved state, checked (it comes from storage): anything odd falls back. */
 export function readState(raw: unknown): LayersState {
-  if (!raw || typeof raw !== "object") return { ...DEFAULT_STATE, layers: [] };
+  if (!raw || typeof raw !== "object") return readState({});
   const r = raw as Partial<LayersState>;
   const layers = (Array.isArray(r.layers) ? r.layers : [])
     .slice(0, MAX_LAYERS)
@@ -88,6 +105,9 @@ export function readState(raw: unknown): LayersState {
           high: Math.max(low, high),
           level:
             typeof l.level === "number" && Number.isFinite(l.level) ? clamp(l.level, 0, 1) : 0.8,
+          ...(typeof l.wants === "string" && l.wants && !(typeof l.target === "string" && l.target)
+            ? { wants: l.wants.slice(0, 40) }
+            : {}),
         },
       ];
     });
@@ -96,7 +116,20 @@ export function readState(raw: unknown): LayersState {
     layers,
     keysOctave: int(r.keysOctave, 1, 7, 4),
     hold: r.hold === true,
+    favs: Array.from({ length: FAV_PADS }, (_, i) =>
+      namedRef(Array.isArray(r.favs) ? r.favs[i] : null),
+    ),
+    preset: namedRef(r.preset),
+    withSounds: r.withSounds !== false,
   };
+}
+
+function namedRef(x: unknown): { id: string; name: string } | null {
+  if (!x || typeof x !== "object") return null;
+  const { id, name } = x as { id?: unknown; name?: unknown };
+  return typeof id === "string" && id && typeof name === "string"
+    ? { id, name: name.slice(0, 80) }
+    : null;
 }
 
 /** Whether a layer sounds now: on, with an instrument, and not silenced by its M or another layer's S. */
@@ -257,7 +290,25 @@ export const KEY_MAP: Readonly<Record<string, number>> = {
 };
 export const OCTAVE_DOWN = "KeyZ";
 export const OCTAVE_UP = "KeyX";
-export const PLAY_CODES: readonly string[] = [...Object.keys(KEY_MAP), OCTAVE_DOWN, OCTAVE_UP];
+/** 1 … 0: the Favs (a stack on each pad). */
+export const FAV_CODES: readonly string[] = [
+  "Digit1",
+  "Digit2",
+  "Digit3",
+  "Digit4",
+  "Digit5",
+  "Digit6",
+  "Digit7",
+  "Digit8",
+  "Digit9",
+  "Digit0",
+];
+export const PLAY_CODES: readonly string[] = [
+  ...Object.keys(KEY_MAP),
+  OCTAVE_DOWN,
+  OCTAVE_UP,
+  ...FAV_CODES,
+];
 
 /** A computer key's note at an octave (KeyA at octave 4 is middle C, 60), or null. */
 export function keyNote(code: string, octave: number): number | null {
