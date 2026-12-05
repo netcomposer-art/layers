@@ -1,0 +1,343 @@
+/* Layers: nc-ui tokens only (ui-guard). Swiss: one grid, hairlines, quiet type. ASTRID's greys; each layer one of
+   four quiet colours of one weight (nc-ui layer-1 … 4). */
+:root {
+  --ly-grid: calc(var(--nc-ui-space-32) * 1.1) calc(var(--nc-ui-space-64) * 1.2)
+    minmax(calc(var(--nc-ui-space-64) * 4), 1.6fr) calc(var(--nc-ui-space-64) * 1.8)
+    calc(var(--nc-ui-space-64) * 1.8) calc(var(--nc-ui-space-64) * 1.9)
+    minmax(calc(var(--nc-ui-space-64) * 3), 1fr) calc(var(--nc-ui-space-64) * 1.6);
+  /* The keys you hold: the first layer's colour, deepened. */
+  --ly-held: color-mix(in oklab, var(--nc-ui-layer-1) 62%, var(--nc-ui-text));
+}
+.ly-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nc-ui-space-24);
+}
+.ly-intro {
+  margin: 0;
+  max-width: calc(var(--nc-ui-space-64) * 14);
+  font-size: var(--nc-ui-font-size-sm);
+  line-height: var(--nc-ui-leading-body);
+  color: var(--nc-ui-text-sub);
+}
+.ly-module {
+  border: var(--nc-ui-hairline) solid var(--nc-ui-divider);
+  border-radius: var(--nc-ui-radius-xs);
+  background: var(--nc-ui-module-bg-stack-1);
+  overflow: hidden;
+}
+.ly-mono {
+  font-family: var(--nc-ui-font-readout);
+  font-size: var(--nc-ui-font-size-xs);
+  color: var(--nc-ui-text);
+}
+
+/* the top line */
+.ly-top {
+  display: flex;
+  align-items: center;
+  gap: var(--nc-ui-space-24);
+  padding: var(--nc-ui-space-16) var(--nc-ui-space-24);
+  border-bottom: var(--nc-ui-hairline) solid var(--nc-ui-divider);
+}
+.ly-name {
+  font-size: var(--nc-ui-page-title-size);
+  letter-spacing: var(--nc-ui-page-title-tracking);
+  font-weight: var(--nc-ui-font-weight-medium);
+  color: var(--nc-ui-text);
+}
+.ly-status {
+  font-size: var(--nc-ui-font-size-sm);
+  color: var(--nc-ui-text-sub);
+}
+.ly-gap {
+  flex: 1;
+}
+.ly-oct {
+  font-family: var(--nc-ui-font-readout);
+  font-size: var(--nc-ui-font-size-2xs);
+  color: var(--nc-ui-text-sub);
+}
+.ly-quiet {
+  all: unset;
+  justify-self: start;
+  cursor: pointer;
+  font-size: var(--nc-ui-font-size-2xs);
+  letter-spacing: var(--nc-ui-label-tracking);
+  text-transform: uppercase;
+  color: var(--nc-ui-text-sub);
+  padding-block: var(--nc-ui-space-2);
+  border-bottom: var(--nc-ui-hairline) solid transparent;
+}
+.ly-quiet:hover {
+  color: var(--nc-ui-text);
+}
+.ly-quiet[aria-pressed="true"] {
+  color: var(--nc-ui-text);
+  border-bottom-color: var(--nc-ui-text);
+}
+.ly-quiet:focus-visible,
+.ly-step:focus-visible,
+.ly-end:focus-visible {
+  outline: var(--nc-ui-focus-ring);
+  outline-offset: var(--nc-ui-space-2);
+}
+.ly-quiet:disabled {
+  cursor: default;
+  color: color-mix(in oklab, var(--nc-ui-text-sub) 45%, var(--nc-ui-module-bg-stack-1));
+}
+
+/* the keyboard and its bands */
+.ly-kbd {
+  padding: var(--nc-ui-space-20) var(--nc-ui-space-24) var(--nc-ui-space-8);
+}
+.ly-kbd-head {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: var(--nc-ui-space-12);
+  font-size: var(--nc-ui-font-size-2xs);
+  letter-spacing: var(--nc-ui-label-tracking);
+  text-transform: uppercase;
+  color: var(--nc-ui-text-sub);
+}
+.ly-keys {
+  position: relative;
+  height: calc(var(--nc-ui-space-64) * 1.4);
+}
+.ly-key {
+  position: absolute;
+  top: 0;
+  box-sizing: border-box;
+}
+.ly-white {
+  height: 100%;
+  background: var(--nc-ui-module-bg-stack-1);
+  border: var(--nc-ui-hairline) solid var(--nc-ui-divider);
+}
+.ly-black {
+  height: 60%;
+  z-index: 1;
+  background: var(--nc-ui-slider-ramp-6);
+}
+.ly-key.ly-held {
+  background: var(--ly-held);
+  border-color: var(--ly-held);
+}
+.ly-key-name {
+  position: absolute;
+  left: var(--nc-ui-space-4);
+  bottom: var(--nc-ui-space-4);
+  font-family: var(--nc-ui-font-readout);
+  font-size: var(--nc-ui-font-size-2xs);
+  color: var(--nc-ui-text-sub);
+}
+.ly-held .ly-key-name {
+  color: var(--nc-ui-module-bg-stack-1);
+}
+.ly-bands {
+  display: flex;
+  flex-direction: column;
+  padding-top: var(--nc-ui-space-12);
+}
+.ly-lane {
+  position: relative;
+  height: var(--nc-ui-space-24);
+  border-bottom: var(--nc-ui-hairline) solid var(--nc-ui-divider);
+}
+.ly-band {
+  position: absolute;
+  top: 50%;
+  height: var(--nc-ui-space-12);
+  transform: translateY(-50%);
+  background: var(--ly-c);
+  border-radius: var(--nc-ui-radius-xs);
+}
+.ly-off .ly-band {
+  background: color-mix(in oklab, var(--ly-c) 35%, var(--nc-ui-module-bg-stack-1));
+}
+.ly-end {
+  position: absolute;
+  top: calc(var(--nc-ui-space-4) * -1);
+  bottom: calc(var(--nc-ui-space-4) * -1);
+  width: var(--nc-ui-space-12);
+  cursor: ew-resize;
+  touch-action: none;
+}
+.ly-end::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: var(--nc-ui-space-2);
+  background: var(--nc-ui-text);
+}
+.ly-end-lo {
+  left: calc(var(--nc-ui-space-4) * -1);
+}
+.ly-end-lo::after {
+  left: var(--nc-ui-space-4);
+}
+.ly-end-hi {
+  right: calc(var(--nc-ui-space-4) * -1);
+}
+.ly-end-hi::after {
+  right: var(--nc-ui-space-4);
+}
+.ly-sound {
+  position: absolute;
+  top: 50%;
+  width: var(--nc-ui-space-12);
+  height: var(--nc-ui-space-12);
+  box-sizing: border-box;
+  transform: translate(-50%, -50%);
+  background: var(--nc-ui-module-bg-stack-1);
+  border: var(--nc-ui-space-2) solid var(--nc-ui-text);
+  pointer-events: none;
+}
+
+/* the rows */
+.ly-rows {
+  margin-top: var(--nc-ui-space-8);
+}
+.ly-head,
+.ly-row {
+  display: grid;
+  grid-template-columns: var(--ly-grid);
+  column-gap: var(--nc-ui-space-16);
+  align-items: center;
+  padding-inline: var(--nc-ui-space-24);
+}
+.ly-head {
+  padding-block: var(--nc-ui-space-12);
+  background: var(--nc-ui-module-bg-stack-4);
+  font-size: var(--nc-ui-font-size-2xs);
+  letter-spacing: var(--nc-ui-label-tracking);
+  text-transform: uppercase;
+  color: var(--nc-ui-text);
+}
+.ly-row {
+  padding-block: var(--nc-ui-space-16);
+  border-bottom: var(--nc-ui-hairline) solid var(--nc-ui-divider);
+  box-shadow: inset var(--nc-ui-space-4) 0 0 var(--ly-c);
+}
+.ly-row.ly-off {
+  box-shadow: inset var(--nc-ui-space-4) 0 0 var(--nc-ui-divider);
+}
+.ly-row.ly-off > :not(.ly-ms):not(:nth-child(2)) {
+  color: var(--nc-ui-text-sub);
+}
+.ly-n {
+  color: var(--nc-ui-text-sub);
+}
+.ly-plays {
+  display: flex;
+  align-items: center;
+  gap: var(--nc-ui-space-12);
+  min-width: 0;
+}
+.ly-sq {
+  flex: none;
+  width: var(--nc-ui-space-8);
+  height: var(--nc-ui-space-8);
+  background: var(--ly-c);
+}
+.ly-pick {
+  min-width: 0;
+  flex: 1;
+}
+.ly-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: calc(var(--nc-ui-space-64) * 1.5);
+}
+.ly-step {
+  all: unset;
+  cursor: pointer;
+  padding: var(--nc-ui-space-2) var(--nc-ui-space-8);
+  font-family: var(--nc-ui-font-readout);
+  font-size: var(--nc-ui-font-size-sm);
+  color: var(--nc-ui-text-sub);
+}
+.ly-step:hover {
+  color: var(--nc-ui-text);
+}
+.ly-step:disabled {
+  cursor: default;
+  color: color-mix(in oklab, var(--nc-ui-text-sub) 45%, var(--nc-ui-module-bg-stack-1));
+}
+.ly-level-cell {
+  display: flex;
+  align-items: center;
+  gap: var(--nc-ui-space-12);
+}
+.ly-level {
+  flex: 1;
+  min-width: 0;
+}
+.ly-level-out {
+  min-width: calc(var(--nc-ui-space-32) * 1.2);
+  text-align: right;
+  color: var(--nc-ui-text-sub);
+}
+.ly-ms {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--nc-ui-space-12);
+}
+.ly-add-line {
+  display: flex;
+  align-items: baseline;
+  gap: var(--nc-ui-space-16);
+  padding: var(--nc-ui-space-16) var(--nc-ui-space-24);
+}
+.ly-hint {
+  font-size: var(--nc-ui-font-size-xs);
+  color: var(--nc-ui-text-sub);
+}
+
+/* the sentence */
+.ly-sentence {
+  margin: 0;
+  padding: var(--nc-ui-space-16) var(--nc-ui-space-24) var(--nc-ui-space-20);
+  border-top: var(--nc-ui-hairline) solid var(--nc-ui-divider);
+  font-size: var(--nc-ui-font-size-md);
+  line-height: var(--nc-ui-leading-body);
+  color: var(--nc-ui-text);
+}
+.ly-word {
+  border-bottom: var(--nc-ui-space-2) solid var(--ly-c);
+}
+.ly-word-off {
+  border-bottom-color: var(--nc-ui-divider);
+  color: var(--nc-ui-text-sub);
+}
+
+/* the notes under it */
+.ly-notes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--nc-ui-space-24);
+  font-size: var(--nc-ui-font-size-sm);
+  line-height: var(--nc-ui-leading-body);
+  color: var(--nc-ui-text-sub);
+}
+.ly-notes p {
+  margin: 0;
+}
+.ly-notes strong {
+  font-weight: var(--nc-ui-font-weight-medium);
+  color: var(--nc-ui-text);
+}
+@media (max-width: 900px) {
+  .ly-notes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ly-head {
+    display: none;
+  }
+  .ly-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: var(--nc-ui-space-12);
+  }
+}
